@@ -1261,21 +1261,16 @@ def evaluate_raise(
     custom_tools: dict[str, Callable],
     authorized_imports: list[str],
 ) -> None:
-    if raise_node.exc is not None:
-        exc = evaluate_ast(raise_node.exc, state, static_tools, custom_tools, authorized_imports)
-    else:
-        exc = None
+    if raise_node.exc is None:
+        raise InterpreterError("Re-raise is not supported without an active exception")
+
+    exc = evaluate_ast(raise_node.exc, state, static_tools, custom_tools, authorized_imports)
+
     if raise_node.cause is not None:
         cause = evaluate_ast(raise_node.cause, state, static_tools, custom_tools, authorized_imports)
-    else:
-        cause = None
-    if exc is not None:
-        if cause is not None:
-            raise exc from cause
-        else:
-            raise exc
-    else:
-        raise InterpreterError("Re-raise is not supported without an active exception")
+        raise exc from cause
+
+    raise exc
 
 
 def evaluate_assert(

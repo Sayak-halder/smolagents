@@ -1073,6 +1073,46 @@ except ValueError as e:
         )
         assert state["exception_message"] == "An error occurred"
 
+    @pytest.mark.parametrize(
+        "raise_expression, expected_branch",
+        [
+            ("1", "TypeError"),
+            ("None", "TypeError"),
+            ("err", "TypeError"),
+            ('errors.get("missing")', "TypeError"),
+            ('errors.get("known")', "ValueError"),
+            ('ValueError("test")', "ValueError"),
+        ],
+    )
+    def test_raise_operand_validation_matches_python(self, raise_expression, expected_branch):
+        code = dedent(
+            f"""
+            err = None
+            errors = {{"known": ValueError("test")}}
+            try:
+                raise {raise_expression}
+            except TypeError:
+                branch = "TypeError"
+            except ValueError:
+                branch = "ValueError"
+            branch
+            """
+        )
+        result, _ = evaluate_python_code(code)
+        assert result == expected_branch
+
+    def test_raise_none_reports_type_error(self):
+        with pytest.raises(InterpreterError) as exc_info:
+            evaluate_python_code("raise None")
+
+        message = str(exc_info.value)
+        assert "TypeError" in message
+        assert "Re-raise is not supported" not in message
+
+    def test_bare_raise_still_reports_unsupported(self):
+        with pytest.raises(InterpreterError, match="Re-raise is not supported"):
+            evaluate_python_code("raise")
+
     def test_print(self):
         code = "print(min([1, 2, 3]))"
         state = {}
